@@ -1,0 +1,31 @@
+{
+  "name": "Ping Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "ping",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": 200,
+          "responseData": "pong"
+        }
+      },
+      "id": "Webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        280,
+        300
+      ]
+    }
+  ],
+  "connections": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {},
+  "id": "Ping-Webhook-Example"
+}

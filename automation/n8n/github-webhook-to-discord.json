@@ -1,0 +1,136 @@
+{
+  "name": "GitHub Webhook to Discord",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "github",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "func",
+      "name": "Extract Details",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "notesInFlow": true,
+      "notes": "Map GitHub payload into a Discord-friendly message"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.discordWebhookUrl}}",
+        "jsonParameters": true,
+        "sendBody": true,
+        "bodyParametersJson": "={\n  \"username\": \"GitHub Bot\",\n  \"embeds\": [\n    {\n      \"title\": \"{{$json.title}}\",\n      \"description\": \"{{$json.description}}\",\n      \"url\": \"{{$json.url}}\",\n      \"color\": 3447003,\n      \"timestamp\": \"={{$now}}\"\n    }\n  ]\n}"
+      },
+      "id": "discord",
+      "name": "Discord Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "respond",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const body = items[0].json;\n\nconst event = body.headers && body.headers['x-github-event'] || body.headers && body.headers['X-GitHub-Event'];\nconst payload = body.body || {};\n\nfunction fallback(val, d) {\n  return val === undefined || val === null || val === '' ? d : val;\n}\n\nlet title = 'GitHub Event';\nlet description = 'Unsupported payload';\nlet url = 'https://github.com/';\n\nif (event === 'push') {\n  const repo = fallback(payload.repository && payload.repository.full_name, 'repo');\n  const branch = fallback((payload.ref || '').split('/').pop(), 'branch');\n  const pusher = fallback(payload.pusher && payload.pusher.name, 'someone');\n  const commits = payload.commits || [];\n  const commitLines = commits.slice(0, 5).map(c => `- ${c.id.substring(0,7)} ${c.message}`).join('\n');\n  title = `Push to ${repo}:${branch}`;\n  description = `${pusher} pushed ${commits.length} commit(s)\n${commitLines}`;\n  url = fallback(payload.compare, url);\n} else if (event === 'pull_request') {\n  const action = fallback(payload.action, 'updated');\n  const pr = payload.pull_request || {};\n  const repo = fallback(payload.repository && payload.repository.full_name, 'repo');\n  title = `PR ${action}: #${pr.number} ${fallback(pr.title, '')}`;\n  description = `by ${fallback(pr.user && pr.user.login, 'user')} in ${repo}`;\n  url = fallback(pr.html_url, url);\n} else if (event === 'issues') {\n  const action = fallback(payload.action, 'updated');\n  const issue = payload.issue || {};\n  const repo = fallback(payload.repository && payload.repository.full_name, 'repo');\n  title = `Issue ${action}: #${issue.number} ${fallback(issue.title, '')}`;\n  description = `by ${fallback(issue.user && issue.user.login, 'user')} in ${repo}`;\n  url = fallback(issue.html_url, url);\n} else {\n  title = `GitHub ${fallback(event, 'event')}`;\n  description = 'Event received.';\n}\n\nreturn [{ json: {\n  title,\n  description,\n  url,\n  discordWebhookUrl: (body.query && body.query.discordWebhookUrl) || 'https://discord.com/api/webhooks/REPLACE/ME'\n}}];"
+      },
+      "id": "function-code",
+      "name": "Function Code",
+      "type": "n8n-nodes-base.functionItem",
+      "typeVersion": 1,
+      "position": [
+        500,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Details",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Function Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function Code": {
+      "main": [
+        [
+          {
+            "node": "Discord Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Details": {
+      "main": [
+        [
+          {
+            "node": "Discord Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": {},
+  "id": "GitHub-Discord-Example"
+}
